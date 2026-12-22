@@ -1,0 +1,52 @@
+name: Build IPA (non signé)
+
+# Compile Mon compte Pixel sur un Mac GitHub gratuit et publie un IPA
+# NON SIGNÉ en artifact téléchargeable. AltStore/SideStore le signeront
+# ensuite avec l'Apple ID d'Alex sur son PC/iPhone.
+# Aucun secret, aucun compte développeur requis ici.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Versions Xcode
+        run: xcodebuild -version
+
+      - name: Compiler (sans signature)
+        run: |
+          xcodebuild \
+            -project PixelCompte.xcodeproj \
+            -scheme PixelCompte \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Fabriquer l'IPA
+        run: |
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          echo "App trouvée : $APP_PATH"
+          test -n "$APP_PATH"
+          rm -rf Payload PixelCompte.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r PixelCompte.ipa Payload
+          ls -lh PixelCompte.ipa
+
+      - name: Publier l'IPA en artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelCompte-ipa
+          path: PixelCompte.ipa
+          if-no-files-found: error
